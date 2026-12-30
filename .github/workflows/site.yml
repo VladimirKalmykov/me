@@ -3,6 +3,9 @@ name: Build portfolio site
 on:
   push:
     paths:
+      - 'index.html'
+      - 'portfolio/**'
+      - 'scripts/portfolio-files.mjs'
       - 'templates/**'
       - 'content/**'
       - 'css/portfolio.css'

@@ -2,6 +2,7 @@ import { readFile, writeFile, copyFile, mkdir, rm } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { resolve, join, dirname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { portfolioFiles } from './portfolio-files.mjs';
 import { profiles } from '../content/profiles.mjs';
 
 const project = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -34,6 +35,7 @@ function escapeHtml(value) {
 function route(profile, lang) {
   const parts = [];
   if (lang === 'en') parts.push('en');
+  else if (profile === 'general') parts.push('resume');
   if (profile !== 'general') parts.push(profile);
   return parts.join('/');
 }
@@ -109,6 +111,10 @@ async function stage(relative, source) {
 if (!output.startsWith(project + sep)) throw new Error('Refusing to clear a directory outside the project');
 await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
+
+// The interactive entry is authored directly at the project root.
+await stage('index.html', 'index.html');
+for (const file of portfolioFiles) await stage('portfolio/' + file, 'portfolio/' + file);
 
 for (const profile of ['general']) {
   for (const lang of ['ru', 'en']) {

@@ -1,15 +1,43 @@
 import { readFile, stat } from 'node:fs/promises';
 import { resolve, join, dirname } from 'node:path';
+import { portfolioFiles } from './portfolio-files.mjs';
 import { fileURLToPath } from 'node:url';
 
 const project = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(project, 'dist');
-const routes = ['', 'en'];
+const routes = ['resume', 'en'];
 const external = /^(?:https?:|mailto:|tel:|data:)/i;
 
 async function exists(path) {
   try { await stat(path); return true; } catch { return false; }
 }
+
+// Verify the shipped entry and the lazy modules under a Pages project prefix.
+const home = await readFile(join(dist, 'index.html'), 'utf8');
+const base = new URL('https://vladimirkalmykov.github.io/me/');
+if (home !== await readFile(join(project, 'index.html'), 'utf8') || /<iframe\b/i.test(home)) {
+  throw new Error('Expected the interactive home at the project root');
+}
+for (const id of ['start', 'author', 'expertise', 'architecture', 'kiosks', 'packaging', 'booklet', 'media']) {
+  if (!home.includes('id="' + id + '"')) throw new Error('Missing scene ' + id);
+}
+for (const [, address] of home.matchAll(/(?:src|href)="([^"]+)"/g)) {
+  if (external.test(address) || address.startsWith('#')) continue;
+  const url = new URL(address, base);
+  if (!url.href.startsWith(base.href)) throw new Error('Asset escapes /me/: ' + address);
+  const relative = url.pathname.slice(base.pathname.length);
+  if (!await exists(join(dist, relative, relative.endsWith('/') ? 'index.html' : ''))) {
+    throw new Error('Missing home link: ' + address);
+  }
+}
+for (const file of portfolioFiles) {
+  if (!await exists(join(dist, 'portfolio', file))) throw new Error('Missing lazy asset: ' + file);
+}
+const glb = await readFile(join(dist, 'portfolio/art/goldfish-v9/goldfish.glb'));
+if (glb.toString('ascii', 0, 4) !== 'glTF' || glb.readUInt32LE(8) !== glb.length) throw new Error('Invalid goldfish GLB');
+const ink = JSON.parse(await readFile(join(dist, 'portfolio/art/goldfish-v9/ink.json'), 'utf8'));
+if (!ink.bones.includes('MouthSocket') || !ink.lines[109]) throw new Error('Incomplete goldfish paths');
+process.stdout.write('Verified interactive /me/\n');
 
 for (const route of routes) {
   const path = join(dist, route, 'index.html');

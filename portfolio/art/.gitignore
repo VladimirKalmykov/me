@@ -1,0 +1,11 @@
+# Only reviewed runtime artwork belongs in this directory.
+*
+!.gitignore
+!studio-wall.webp
+!wrap.svg
+!reverse.svg
+!flyer-front.svg
+!flyer-back.svg
+!goldfish-v9/
+!goldfish-v9/goldfish.glb
+!goldfish-v9/ink.json
