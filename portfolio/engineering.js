@@ -20,7 +20,7 @@ DesignAssets.define('window-sketch',()=>{
 
 // Lazy Canvas 2D scenes share the landing clock, including visibility,
 // transition, manual pause and cancellation of a pending automatic handoff.
-DesignAssets.define('engineering',(id,duration,makeDrawing,samples,prepareAt)=>{
+DesignAssets.define('engineering',(id,duration,makeDrawing,samples,prepareAt,startAt)=>{
   'use strict';
   if(samples){
     // Exercise partial and complete paths at low resolution while the
@@ -51,7 +51,7 @@ DesignAssets.define('engineering',(id,duration,makeDrawing,samples,prepareAt)=>{
   function reset(){
     playing=!reduced.matches;
     replay=!playing&&Number.isFinite(duration);
-    elapsed=playing?0:Number.isFinite(duration)?duration:2500;
+    elapsed=playing?(startAt??0):Number.isFinite(duration)?duration:2500;
     prepared=false;
     dirty=true;
     controls();
@@ -60,7 +60,10 @@ DesignAssets.define('engineering',(id,duration,makeDrawing,samples,prepareAt)=>{
     // A cold graphics context may miss several frames on first use. Keep
     // the three individual strikes legible even then (60 ms apart).
     if(expertise&&elapsed<2900)dt=Math.min(dt,50);
-    if(expertise&&elapsed>=10000)dt=Math.min(dt,80);
+    if(expertise&&elapsed>=10000&&elapsed<duration-4000)dt=Math.min(dt,80);
+    // Chrome can expose the new preference before firing a change event.
+    // Settle the title before checking for an automatic handoff.
+    if(expertise&&playing&&reduced.matches)reset();
     const before=elapsed;
     if(playing)elapsed=Math.min(duration,elapsed+dt);
     if(dirty){
@@ -89,8 +92,7 @@ DesignAssets.define('engineering',(id,duration,makeDrawing,samples,prepareAt)=>{
       playing=false;
       replay=true;
       controls();
-      // The detached strings stay visible until a manual step or replay.
-      if(!expertise)finished(section);
+      finished(section);
     }
     return playing;
   }

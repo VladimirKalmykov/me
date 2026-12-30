@@ -4,10 +4,11 @@ import * as S from './shaders.js';
 import {choreograph} from './motion.js';
 import {createWater} from './water.js';
 import {createFall} from './fall.js';
+import {createTitle,titleTime,revealTime} from './title.js';
 
 // Integrated from goldfish-rig-v9. No playback loop, document events or
 // global Three.js instance: all frames use the portfolio's active time.
-const tempo=1.5,transfer=16.36;
+const tempo=1.5,transfer=16.36,stringsAt=16.56/tempo;
 const sat=x=>Math.min(1,Math.max(0,x));
 const ease=(a,b,v)=>{const t=sat((v-a)/(b-a));return t*t*(3-2*t)};
 const V=(...a)=>new T.Vector3(...a);
@@ -26,22 +27,23 @@ function stringObject(ink){
  const camera=new T.PerspectiveCamera(90,1,.1,3);
  camera.position.z=1;
  const geom=new T.BufferGeometry(),indices=[];
+ const segments=256,perRay=2*(segments+1);
  const attr=(name,n)=>{
-   const a=new T.BufferAttribute(new Float32Array(4*leadIDs.length*n),n);
+   const a=new T.BufferAttribute(new Float32Array(perRay*leadIDs.length*n),n);
    geom.setAttribute(name,a);return a;
  };
  const p=attr('position',3),d=attr('direction',3),tone=attr('tone',3),pen=attr('pen',4);
  const energy=attr('energy',1),r=attr('strandWidth',1),column=attr('column',1);
  leadIDs.forEach((id,i)=>{
-   const [c,g]=ink.lines[id],k=4*i;
-   for(let a=0;a<4;a++){
-     const v=k+a;
-     p.setXYZ(v,spread[i],a<2?-1.1:1.1,0);d.setXYZ(v,0,1,0);
+   const [c,g]=ink.lines[id],k=perRay*i;
+   for(let a=0;a<perRay;a++){
+     const v=k+a,s=Math.floor(a/2)/segments;
+     p.setXYZ(v,spread[i],1.1-2.2*s,0);d.setXYZ(v,0,-1,0);
      tone.setXYZ(v,...palette[c].map(a=>a/255));
-     pen.setXYZW(v,2*(a%2)-1,a<2?0:1,widths[i],id*.618034%1);
+     pen.setXYZW(v,2*(a%2)-1,s,widths[i],id*.618034%1);
      energy.setX(v,power(g));r.setX(v,widths[i]);column.setX(v,spread[i]);
    }
-   indices.push(k,k+1,k+2,k+2,k+1,k+3);
+   for(let a=k;a<k+perRay-2;a+=2)indices.push(a,a+1,a+2,a+2,a+1,a+3);
  });
  geom.setIndex(indices);
  const uniforms={uTime:{value:0},uPixels:{value:new T.Vector2()},uExposure:{value:1.03},
@@ -52,7 +54,53 @@ function stringObject(ink){
  const mesh=new T.Mesh(geom,mat);
  mesh.name='CaudalStrings';mesh.frustumCulled=false;
  mesh.userData.rays=leadIDs.slice();
- return {mesh,camera,uniforms};
+ // The very same vertices go from perfectly straight to a slight bow.
+ // A charge samples these segments, so it cannot drift off its strand.
+ const levels=leadIDs.map(id=>power(ink.lines[id][1]));
+ for(const a of [p,d,energy])a.setUsage(T.DynamicDrawUsage);
+ function bend(lanes,shape,w,h,angle){
+   lanes.forEach((lane,i)=>{
+     const k=i*perRay;
+     for(let j=0;j<=segments;j++){
+       const idx=k+2*j;
+       const {x,y,light}=shape(lane,i,j,segments);
+       for(let a=idx;a<=idx+1;a++){
+         p.setXYZ(a,2*x/w-1,1-2*y/h,0);energy.setX(a,levels[i]*light);
+       }
+     }
+     for(let j=k;j<k+perRay;j+=2){
+       let a=Math.max(k,j-2),b=Math.min(k+perRay-2,j+2);
+       if(angle===2*Math.PI&&(j===k||j===k+2||j===k+perRay-2)){a=k+perRay-4;b=k+4}
+       d.setXYZ(j,p.getX(b)-p.getX(a),p.getY(b)-p.getY(a),0);
+       d.setXYZ(j+1,d.getX(j),d.getY(j),0);
+     }
+     // Keep only the visible stretch for the passing packets. Use a
+     // distance lookup so the front never slows down around the curve.
+     if(angle>=2*Math.PI)return;
+     lane.path??=new Float32Array(3*(segments+1));
+     const points=lane.path;
+     let from=0,to=0,total=0;
+     for(let j=0;j<=segments;j++){
+       const a=k+2*j,q=3*j;
+       const x=(1+p.getX(a))*w/2,y=(1-p.getY(a))*h/2;
+       if(j){
+         const dist=Math.hypot(x-points[q-3],y-points[q-2]);
+         const part=py=>total+dist*sat((py-points[q-2])/(y-points[q-2]));
+         if(y>points[q-2]){
+           if(points[q-2]<-28)from=part(-28);
+           if(points[q-2]<h+28)to=part(h+28);
+         }
+         total+=dist;
+       }
+       points[q]=x;points[q+1]=y;points[q+2]=total;
+     }
+     const follow=ease(.02,.53,angle);
+     lane.from=from*(1-follow)+Math.max(0,total-h*.91)*follow;
+     lane.to=to*(1-follow)+total*follow;
+   });
+   p.needsUpdate=d.needsUpdate=energy.needsUpdate=true;
+ }
+ return {mesh,camera,uniforms,bend};
 }
 function lights(scene){
  const N=32,geo=new T.BufferGeometry();
@@ -390,6 +438,7 @@ async function createDive(model,ink){
  const pose=choreograph(T,model,fish,camera);
  const drawFall=createFall(T,take,pose,tempo);
  const strings=stringObject(ink);
+ const title=createTitle(strings,spread,widths,palette,ink,leadIDs);
  let width,height,aspect,ratio;
  function resize(w,h){
    const dpr=Math.min(devicePixelRatio,Math.sqrt(1.46e6/(w*h)),2.25);
@@ -399,8 +448,6 @@ async function createDive(model,ink){
    uniforms.uPixels.value.set(canvas.width,canvas.height);
    uniforms.uWeight.value=(.30+.00029*Math.min(canvas.width,canvas.height*1.57))*1.22;
    strings.uniforms.uPixels.value.set(canvas.width,canvas.height);
-   strings.uniforms.uWeight.value=uniforms.uWeight.value;
-   strings.mesh.scale.x=stringSpan(aspect);
  }
  const view=V(),inv=new T.Quaternion(),origin=V();
  const socket=find('MouthSocket'),eyes=[find('Eye_L'),find('Eye_R')];
@@ -413,14 +460,14 @@ async function createDive(model,ink){
  function render(seconds,w,h,entry,age){
    resize(w,h);
    const t=seconds*tempo;
-   // The final frame contains one independent mesh. No simulation or
-   // hidden animation continues in the fish group after the transfer.
+   // The ring is built from the same eleven caudal strips.
    if(t>=transfer){
-     if(take.parent){scene.remove(take);scene.add(strings.mesh)}
+     if(take.parent){scene.remove(take);scene.add(title.group)}
+     title.project(seconds-stringsAt,w,h,stringSpan(aspect),uniforms.uWeight.value,uniforms.uPixels.value);
      renderer.render(scene,strings.camera);
      return;
    }
-   if(!take.parent){scene.remove(strings.mesh);scene.add(take)}
+   if(!take.parent){scene.remove(title.group);scene.add(take)}
    const cycles=pose(Math.max(0,t),aspect);
    if(t<0){
      pose.cameraPosition(t,aspect,camera.position);
@@ -454,6 +501,6 @@ async function createDive(model,ink){
  }
  // Upload the buffers and warm both projections before the pen starts.
  render(0,320,180);
- render(transfer/tempo+.01,320,180);
- return {canvas,render,hold:16.56/tempo};
+ render(stringsAt+revealTime,320,180);
+ return {canvas,render,stringsAt,title,hold:stringsAt+titleTime};
 }

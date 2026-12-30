@@ -5,8 +5,15 @@
   DesignAssets.define('expertise',async(_images,preview)=>{
     const fish=preview?null:await DesignAssets.get('fish-v9')();
     const duration=fish?Math.round((dropAt+lead+fish.hold)*1000):dropAt*1000;
+    const quick=fish&&new URLSearchParams(location.search).get('from')==='strings';
+    const startAt=quick?Math.round((dropAt+lead+fish.stringsAt)*1000):0;
+    if(fish){
+      const label=document.getElementById('expertise-phrase');
+      label.textContent=fish.title.phrase;
+      label.lang=fish.title.lang;
+    }
     return DesignAssets.get('engineering')('expertise',duration,
-      canvas=>drawing(canvas,fish),preview&&[.45,1.43,3.21]);
+      canvas=>drawing(canvas,fish),preview&&[.45,1.43,3.21],fish?duration-3600:null,startAt);
   });
   const {sin,cos,PI,hypot}=Math,tau=2*PI;
   const ice='#ccf7ff';

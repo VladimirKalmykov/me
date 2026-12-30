@@ -582,7 +582,7 @@ const DesignMotion=(()=>{
       if(e.repeat)return;
       const section=steps[current]?.section;
       // A live scene's own pause button also cancels the pending handoff.
-      if(automatic&&section?.id!=='start'&&section?.id!=='expertise')return cancelAutomatic();
+      if(automatic&&section?.id!=='start')return cancelAutomatic();
       const control=section?.querySelector('.light-control,.start');
       if(control&&!control.hidden&&!control.disabled&&
          (section.id==='start'||['Пауза','Продолжить'].includes(control.lastElementChild.textContent)))control.click();

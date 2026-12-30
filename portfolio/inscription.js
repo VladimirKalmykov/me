@@ -472,6 +472,14 @@ DesignAssets.define('inscription',(canvas,colors,emission,launch,fish,dropAt,lea
       if(age<lead+.5)start=camera(release);
       fish.canvas.style.opacity=exit;
       fish.render(age-lead,w,h,fall,age);
+      const flight=age-lead-fish.stringsAt;
+      if(flight>=0){
+        ink.style.opacity=exit;
+        c.setTransform(ink.width/w,0,0,ink.height/h,0,0);
+        c.clearRect(0,0,w,h);
+        fish.title.overlay(c,flight,w,h);
+        return;
+      }
       if(age>=.79){ink.style.opacity=0;return}
     }
     ink.style.opacity=exit;
