@@ -122,6 +122,10 @@ DesignAssets.define('assortment',kit=>{
   // Centre the image by shifting the film gate. Translating the hero in
   // world X to frame the group would turn its right edge towards the viewer.
   const air=168;
+  function altitude(ms,index){
+    const u=Math.max(0,Math.min(1,(ms-items[index].drop)/500));
+    return air*(1-u*(.37+.63*u));
+  }
   function place(stride,aspect,top,bottom){
     let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
     for(let i=0;i<count;i++)for(const lift of !stride&&i?[0,air]:[0]){
@@ -184,13 +188,12 @@ DesignAssets.define('assortment',kit=>{
       body.visible=t>0&&leave<1;
       shade.visible=body.visible;
       if(!body.visible)continue;
-      const u=Math.max(0,Math.min(1,t/500));
-      const altitude=air*(1-u*(.37+.63*u));
+      const lift=altitude(ms,i);
       // Constant separation along local Z, even during the sideways spread.
-      body.position.set(x+180*leave,altitude,z-610*leave);
+      body.position.set(x+180*leave,lift,z-610*leave);
       shade.position.x=body.position.x;
       shade.position.z=body.position.z;
-      shade.material.uniforms.weight.value=(1-leave)*Math.exp(-altitude*.039);
+      shade.material.uniforms.weight.value=(1-leave)*Math.exp(-lift*.039);
       // A plate is physically absent in flight. Timings are absolute so
       // scrubbing back across contact always restores the original lines.
       const color=ease(t,500,647);
@@ -208,5 +211,20 @@ DesignAssets.define('assortment',kit=>{
     rig.position.x-=310*depth;
     return size;
   }
-  return {finish,start,dropAt,spreadAt,fit,pose};
+  // Follow the active upper edge. Ease between falling copies while two
+  // successive presses overlap, then follow the actual spread of the row.
+  function scan(ms,i){
+    const pass=(ms-dropAt)/cadence;
+    const k=Math.min(count-1,Math.max(1,1+Math.floor(pass)));
+    const f=ease(pass,k-1,k-.54);
+    const idx=mix(Math.max(1,k-1),k,f);
+    const row=ease(ms,spreadAt,finish);
+    const near=mix(idx,(count-1)*(.14+.4*i),row);
+    const zig=Math.cos(Math.PI*(pass*.87+i*.27));
+    const y=mix(altitude(ms,Math.max(1,k-1)),altitude(ms,k),f);
+    const sweep=mix(zig*W*.46,W*.41,row);
+    return rig.localToWorld(v(near*spread.stride*row+sweep,
+      H/2+y+6+i*5+10*Math.sin(3*pass+i),-near*gap+D/2));
+  }
+  return {finish,start,dropAt,spreadAt,fit,pose,scan};
 });

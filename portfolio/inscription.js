@@ -45,30 +45,49 @@ DesignAssets.define('inscription',(canvas,colors,emission,launch,fish,dropAt,lea
     ink.width=Math.round(w*scale);ink.height=Math.round(h*scale);
   }
 
-  // Three independently cut edges meet exactly at the corners. The path
-  // data also drives the luminous tips, including the counterforms.
+  // Each edge starts where the previous one ends. For letters with an
+  // enclosed counter, the third pen follows its separate inner contour.
+  const english=/^en(-|$)/i.test(new URLSearchParams(location.search).get('lang')||document.documentElement.lang);
+  if(english&&fish){
+    canvas.lang='en';
+    canvas.setAttribute('aria-label','Three sparks trace IDEA, a send button and a woven ribbon. Beneath the words “Graphics & Animation”, a goldfish catches the sparks and dives past three glowing jellyfish, trailing eleven luminous threads.');
+  }
+  function glyph(parts,counter=''){
+    const edges=parts.map(([at,d])=>'M'+at+d);
+    if(counter)edges.push(counter);
+    const outline='M'+parts[0][0]+parts.map(([,d])=>d).join('')+'Z';
+    return {edges,face:new Path2D(outline+counter)};
+  }
   const letters=[
-    ['M0 36H6C15 28 20 12 20 -11V-50H81V36H93V66',
-     'M24 36C31 24 35 10 35 -10V-36H65V36Z',
-     'M0 36V66H15V50H78V66H93'],
-    ['M108 50V-50H124V21L173 -50H188',
-     'M108 50H123L172 -21V50H188',
-     'M188 -50V50'],
-    ['M216 -26L204 -35C219 -56 274 -60 274 -24Q274 -7 258 -2',
-     'M216 -26C226 -43 258 -43 258 -24Q258 -10 239 -10H228V4H240Q261 4 261 20C261 42 225 43 214 25',
-     'M258 -2C270 1 277 8 277 21C277 57 223 63 202 34L214 25'],
-    ['M284 50L322 -50H340L378 50',
-     'M313 12L331 -36L349 12Z',
-     'M284 50H301L308 26H354L361 50H378']
+    english?glyph([
+      ['10 -50','H70V-36H48V36'],
+      ['48 36','H70V50H10V36H32'],
+      ['32 36','V-36H10V-50']
+    ]):glyph([
+      ['16 21','L66 -50H82V50'],
+      ['82 50','H66V-21L16 50'],
+      ['16 50','H0V-50H16V21']
+    ]),
+    english?glyph([
+      ['96 50','V-50H130C166 -50 186 -33 186 0'],
+      ['186 0','C186 33 166 50 130 50H96']
+    ],'M112 36V-36H130C156 -36 170 -24 170 0C170 24 156 36 130 36Z'):glyph([
+      ['101 36','H107C116 28 121 12 121 -11V-50H182V36'],
+      ['182 36','H194V66H179V50H116V66H101V36']
+    ],'M125 36C132 24 136 10 136 -10V-36H166V36Z'),
+    glyph([
+      ['212 50','V-50H280V-36'],
+      ['280 -36','H228V-8H274V6H228'],
+      ['228 6','V36H280V50H212']
+    ]),
+    english?glyph([
+      ['294 50','L332 -50H350L388 50'],
+      ['388 50','H371L364 26H318L311 50H294']
+    ],'M323 12L341 -36L359 12Z'):glyph([
+      ['296 50','L323 11C310 8 301 -2 301 -19C301 -39 315 -50 337 -50H378'],
+      ['378 -50','V50H362V13H340L315 50H296']
+    ],'M362 -36V-1H337C324 -1 317 -7 317 -19C317 -30 324 -36 337 -36Z')
   ];
-  // The near edge catches the travelling light just after a glyph closes.
-  const facets=[
-    'M0 36H6C15 28 20 12 20 -11V-50H81V36H93V66H78V50H15V66H0Z '+letters[0][1],
-    'M108 50V-50H124V21L173 -50H188V50H172V-21L123 50Z',
-    letters[2][0]+'C270 1 277 8 277 21C277 57 223 63 202 34L214 25'+
-      'C225 43 261 42 261 20Q261 4 240 4H228V-10H239Q258 -10 258 -24C258 -43 226 -43 216 -26Z',
-    'M284 50L322 -50H340L378 50H361L354 26H308L301 50Z '+letters[3][1]
-  ].map(d=>new Path2D(d));
   const pens=Array.from({length:9},()=>[]);
   function cut(j,start,end,d,weight=1){
     const path=document.createElementNS('http://www.w3.org/2000/svg','path');
@@ -85,10 +104,10 @@ DesignAssets.define('inscription',(canvas,colors,emission,launch,fish,dropAt,lea
     }
     pens[j].push({path,length,a,b,sample,shape:new Path2D(d),start,end,weight});
   }
-  const begin=6.46;
+  const begin=6.46,cadence=.645,stagger=.022,strokeTime=.60;
   function reflect(t,fade){
-    for(let i=0;i<facets.length;i++){
-      const age=t-(begin+.67*i+.62);
+    for(let i=0;i<letters.length;i++){
+      const age=t-(begin+cadence*i+strokeTime+2*stagger);
       if(age<0||age>2.4)continue;
       const y=-75+ease(age,0,1.23)*180;
       const sheen=c.createLinearGradient(0,y-i*18,20,y+73-i*18);
@@ -100,46 +119,45 @@ DesignAssets.define('inscription',(canvas,colors,emission,launch,fish,dropAt,lea
       sheen.addColorStop(1,colors[1]+'03');
       c.fillStyle=sheen;
       c.globalAlpha=fade*ease(age,0,.18)*(1-ease(age,1,2.4));
-      c.fill(facets[i],'evenodd');
+      c.fill(letters[i].face,'evenodd');
     }
   }
-  letters.forEach((edges,i)=>edges.forEach((d,j)=>{
-    const t=begin+i*.67+j*.031;
-    cut(j,t,t+.61,d);
+  letters.forEach(({edges},i)=>edges.forEach((d,j)=>{
+    const t=begin+i*cadence+j*stagger;
+    cut(j,t,t+strokeTime,d);
   }));
-  cut(3,6.29,7.93,'M-45 -50H273',.28);
-  cut(4,6.28,7.12,'M81 -96V98',.29);
-  cut(5,6.55,8.13,'M-38 50H279',.31);
-  cut(6,6.4,7.18,'M20 95V-98',.28);
-  cut(7,6.68,7.56,'M-46 36H175',.32);
-  cut(8,6.33,7.09,'M35 -87V90',.26);
-  // Carry the baseline of the A into the lower left radius of a send
-  // button. Draw both halves of the perimeter, then the folded paper.
-  cut(3,8.22,9.24,'M252 -50H403',.27);
-  cut(4,8.29,8.96,'M331 -107V96',.35);
-  cut(5,8.31,9.30,'M263 50H438',.3);
-  cut(6,8.43,9.21,'M360 26H243',.31);
-  cut(7,8.6,9.23,'M286 11.5H420',.28);
-  cut(8,8.28,9.14,'M308 -85L388 117',.26);
-  cut(0,9.10,9.88,'M414 20V14C414 -2.57 427.43 -16 444 -16H528C544.57 -16 558 -2.57 558 14V20');
-  cut(2,9.16,9.93,'M414 20V26C414 42.57 427.43 56 444 56H528C544.57 56 558 42.57 558 26V20');
-  cut(1,9.21,9.57,'M354 26H392C414 26 418 20 444 20H465',.5);
-  cut(3,9.30,10.02,'M385 -16H600',.28);
-  cut(4,9.08,9.74,'M444 -58V90',.26);
-  cut(5,9.42,10.17,'M408 56H593',.29);
-  cut(6,9.35,9.98,'M444 -16A30 30 0 1 1 414 14',.26);
-  cut(7,9.36,10.17,'M486 -68V99',.27);
-  cut(8,9.30,10.02,'M387 20H582',.29);
+  cut(3,6.29,7.93,'M-45 -50H280',.28);
+  cut(4,6.28,7.12,english?'M48 -96V98':'M82 -96V98',.29);
+  cut(5,6.55,8.13,'M-38 50H280',.31);
+  cut(6,6.4,7.18,english?'M32 95V-98':'M16 95V-98',.28);
+  cut(7,6.68,7.56,'M-46 36H212',.32);
+  cut(8,6.33,7.09,english?'M96 -87V90':'M-7 54L89 -82',.26);
+  // Carry the last letter into the send button, then the folded paper.
+  cut(3,8.12,9.15,'M280 -50H418',.27);
+  cut(4,8.14,8.97,english?'M341 -95V96':'M362 -95V96',.35);
+  cut(5,8.18,9.22,'M280 50H438',.3);
+  cut(6,8.15,9.08,english?'M364 26H243':'M362 13H243',.31);
+  cut(7,8.1,9.05,english?'M286 12H420':'M286 -1H420',.28);
+  cut(8,8.13,9.1,english?'M339 -79L400 82':'M346 -22L276 79',.26);
+  cut(0,9.10,9.66,'M414 20V14C414 -2.57 427.43 -16 444 -16H528C544.57 -16 558 -2.57 558 14V20');
+  cut(2,9.14,9.70,'M414 20V26C414 42.57 427.43 56 444 56H528C544.57 56 558 42.57 558 26V20');
+  cut(1,9.21,9.41,english?'M364 26H392C414 26 418 20 444 20H465':'M378 20H465',.5);
+  cut(3,9.20,9.77,'M385 -16H600',.28);
+  cut(4,9.08,9.60,'M444 -58V90',.26);
+  cut(5,9.31,9.89,'M408 56H593',.29);
+  cut(6,9.25,9.81,'M444 -16A30 30 0 1 1 414 14',.26);
+  cut(7,9.23,9.93,'M486 -68V99',.27);
+  cut(8,9.18,9.85,'M387 20H582',.29);
   const wing='M465 20L511 -3L499 43L483 30L511 -3L478 26Z';
-  cut(1,9.59,10.26,wing,1.21);
-  cut(0,9.97,10.28,'M478 26L480 39L489 35',1.08);
-  cut(2,10,10.31,'M480 39L483 30',1.03);
-  cut(3,10.06,10.62,'M433 36L557 -26',.28);
-  cut(4,9.92,10.53,'M528 -67V79',.27);
-  cut(5,10.23,10.78,'M511 -3C559 -27 579 -29 618 -29',.48);
-  cut(6,10.04,10.74,'M504 -30L596 -30Q618 -30 618 -52V-96',.34);
-  cut(7,10.24,10.86,'M534 -29H710',.25);
-  cut(8,10.12,10.81,'M462 69L551 -43',.26);
+  cut(1,9.43,9.85,wing,1.21);
+  cut(0,9.70,9.87,'M478 26L480 39L489 35',1.08);
+  cut(2,9.74,9.89,'M480 39L483 30',1.03);
+  cut(3,9.81,10.27,'M433 36L557 -26',.28);
+  cut(4,9.67,10.21,'M528 -67V79',.27);
+  cut(5,9.91,10.58,'M511 -3C559 -27 579 -29 618 -29',.48);
+  cut(6,9.87,10.64,'M504 -30L596 -30Q618 -30 618 -52V-96',.34);
+  cut(7,10.00,10.86,'M534 -29H710',.25);
+  cut(8,9.89,10.37,'M462 69L551 -43',.26);
 
   // The third shot is a trefoil. Leave an opening at each underpass.
   // Three sparks trace the centre folds and six follow the ribbon edges.
@@ -173,32 +191,31 @@ DesignAssets.define('inscription',(canvas,colors,emission,launch,fish,dropAt,lea
 
   const paper=new Path2D(wing);
   function folds(t,fade){
-    if(t>=10.76)return;
+    if(t>=10.24)return;
     // A brief specular sweep across the two planes of the paper.
-    const x=450+92*ease(t,9.97,10.78);
+    const x=450+92*ease(t,9.58,10.09);
     const light=c.createLinearGradient(x-21,0,x+21,12);
     light.addColorStop(0,colors[1]+'00');
     light.addColorStop(.33,colors[1]+'48');
     light.addColorStop(.59,colors[2]+'a8');
     light.addColorStop(1,colors[2]+'00');
-    c.globalAlpha=fade*ease(t,10.04,10.32)*(1-ease(t,10.52,10.76));
+    c.globalAlpha=fade*ease(t,9.71,9.89)*(1-ease(t,10,10.24));
     c.fillStyle=light;c.fill(paper);
   }
 
-  // Pan at a constant reading speed between the first four glyphs.
-  // Follow the lower join into the button, then the plane's diagonal.
+  // Keep the lettering's dolly speed through the paper folds. The
+  // integral of each smoothstep ramp covers half its duration at cruise.
+  const ramp=x=>x<=0?0:x<1?x*x*x*(1-.5*x):x-.5;
+  const volley=5.65,release=volley+dropAt-launch+.8;
+  const pitch=444/4.39,cruise=pitch/cadence;
+  const coast=2*(release-begin-cadence*.5-(680-41)/cruise);
   function camera(t){
-    const ramp=x=>x<=0?0:x<1?x*x*x*(1-.5*x):x-.5;
-    const run=(t-6.43)/.64;
-    const travel=clamp((ramp(run)-ramp(run-3.28))/3.28);
-    const button=ease(t,8.93,9.91),knot=ease(t,10.39,11.39);
-    const macro=Math.min(h/78,w/79);
-    const corner=mix(Math.min(h/68,w/93),Math.min(h/84,w/170),ease(t,9.72,10.24));
-    const z=mix(mix(macro*(1+.05*sin(8.3*travel)),corner,button),
-      Math.min(h/97,w/103),knot);
-    const x=38+298*travel+149*button+2*ease(t,9.78,10.56)+193*knot;
-    const panY=10*cos(10*travel)+16*ease(t,8.52,9.32);
-    const y=mix(mix(panY,20,button),-29,knot);
+    const distance=pitch*ramp((t-begin)/cadence);
+    const x=41+distance-cruise*coast*ramp(1+(t-release)/coast);
+    const macro=Math.max(w/218,Math.min(h/78,w/79));
+    const z=mix(macro,Math.min(h/97,w/103),ease(t,10.38,11.39));
+    const panY=8*cos(3*PI*clamp(distance/444))+18*ease(t,8.52,9.32);
+    const y=mix(panY+10*ease(t,9.09,9.57),-29,ease(t,9.58,10.66));
     const catchUp=1.52*h*(1-ease(t,5.995,6.84));
     return {z,x:w*.5-z*x,y:h*.5-z*y+catchUp};
   }
@@ -240,7 +257,7 @@ DesignAssets.define('inscription',(canvas,colors,emission,launch,fish,dropAt,lea
 
   // The pen score is keyed to the launch at 5.65. Aurora and first orbit
   // share the same cue in the sky, even when the buildup changes length.
-  const volley=5.65,firstLight=volley-(launch-emission);
+  const firstLight=volley-(launch-emission);
   const drive=DesignAssets.get('orbit-profile')(launch-emission);
   const emitted=j=>firstLight+j*.20;
   function orbit(j,t){
@@ -378,8 +395,14 @@ DesignAssets.define('inscription',(canvas,colors,emission,launch,fish,dropAt,lea
   // Tangent handles and optical alignment marks stay anchored to the
   // letter geometry. They are drafted behind the illuminated strokes.
   const marks=[
-    [20,-11,20,12],[35,-10,35,10],[81,-50,81,-74],[108,-50,108,-71],
-    [239,-10,258,-10],[240,4,261,4],[277,21,277,57],[331,-50,331,-72],
+    ...(english?[
+      [32,-36,32,-70],[48,36,48,71],[130,-50,166,-50],[186,0,186,-33],
+      [170,0,170,24],[130,36,156,36],[332,-50,322,-76],[341,-36,341,-72]
+    ]:[
+      [16,21,0,44],[66,-21,82,-44],[121,-11,121,12],[136,-10,136,10],
+      [301,-19,301,-39],[337,-50,315,-50],[317,-19,317,-7],[337,-1,324,-1]
+    ]),
+    [212,-50,212,-73],[228,36,228,76],[274,6,299,6],
     [414,14,414,-4],[444,-16,426,-16],[528,-16,546,-16],[558,14,558,-4],
     [444,56,426,56],[414,26,414,44],[558,26,558,44],[528,56,546,56],
     [465,20,455,24],[511,-3,517,-9],[499,43,508,50],
@@ -388,7 +411,7 @@ DesignAssets.define('inscription',(canvas,colors,emission,launch,fish,dropAt,lea
   ];
   function details(t,cam,pixel,fade){
     for(const [x,y,u,v] of marks){
-      const start=x<389?6.5+x*.0071:x<600?9.17+(x-414)*.004:10.71+(x-618)*.006;
+      const start=x<389?begin+x*.0064:x<600?9.17+(x-414)*.003:10.48+(x-618)*.006;
       const age=t-start;
       const p=ease(age,0,.24);
       if(!p||cam.x+cam.z*x<-.4*w||cam.x+cam.z*x>1.4*w)continue;
@@ -408,7 +431,6 @@ DesignAssets.define('inscription',(canvas,colors,emission,launch,fish,dropAt,lea
   function span(u,dt,a,b,va,vb){
     return mix(a,b,u*u*(3-2*u))+dt*u*(1-u)*((1-u)*va-u*vb);
   }
-  const release=volley+dropAt-launch+.8;
   const bends=[[.19,.62,-.38,-.22],[.05,.46,.59,.19],[-.18,.78,-.31,-.16]];
   const scroll=s=>ease(s,-lead,0);
   // Two pens have stopped. Carry the third pen's final tangent through
@@ -460,7 +482,9 @@ DesignAssets.define('inscription',(canvas,colors,emission,launch,fish,dropAt,lea
     // Preserve the fall. Once below frame, accelerate the first strokes
     // and camera together, returning smoothly to normal drawing speed.
     const age=seconds-dropAt,diving=fish&&age>=0;
-    if(fish)fish.canvas.style.display=diving?'block':'none';
+    // Let the distant caption materialize behind the last strokes before release.
+    const ocean=fish&&age>=-.34;
+    if(fish)fish.canvas.style.display=ocean?'block':'none';
     const elapsed=Math.min(seconds,dropAt)-launch;
     const t=volley+elapsed+.8*ease(elapsed,.46,1.76);
     if(seconds<emission){ink.style.opacity=0;orbitOnly=false;return}
@@ -468,16 +492,16 @@ DesignAssets.define('inscription',(canvas,colors,emission,launch,fish,dropAt,lea
         top!==h-height||base!==(w-width)/2)resize(width,height,dpr);
     px=cx+base;py=cy+top;radius=r;
     const exit=1-depth;
-    if(diving){
+    if(ocean){
       if(age<lead+.5)start=camera(release);
-      fish.canvas.style.opacity=exit;
+      fish.canvas.style.opacity=exit*ease(age,-.34,0);
       fish.render(age-lead,w,h,fall,age);
       const flight=age-lead-fish.stringsAt;
-      if(flight>=0){
+      if(flight>=-1.96){
         ink.style.opacity=exit;
         c.setTransform(ink.width/w,0,0,ink.height/h,0,0);
         c.clearRect(0,0,w,h);
-        fish.title.overlay(c,flight,w,h);
+        fish.cable.overlay(c,flight,w,h);
         return;
       }
       if(age>=.79){ink.style.opacity=0;return}

@@ -1,4 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 32" fill="none" stroke-linejoin="round" stroke-width="3">
-  <path d="m2 3 13 25L28 3M35 3 22 28" stroke="#E6F1F2"/>
-  <path d="M50 3 30 16l9 12" stroke="#6AF3D5"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="80" viewBox="0 0 128 80" fill="none">
+  <title>Владимир Калмыков</title>
+  <path fill="#FF9FE2" d="M17 47C11 20 62 -6 96 10C66 1 16 21 17 47Z"/>
+  <path fill="#AC85FF" d="M82 16C134 8 132 64 62 74C126 60 132 14 82 16Z"/>
+  <path fill="#52EAFF" d="M88 60C45 83 -10 67 12 30C-5 70 52 76 88 60Z"/>
+  <g fill="#E6F1F2">
+    <path d="M30 24H37.5L47.5 47.6L58 24H65.5L50.7 56H44.1Z"/>
+    <path d="M70 24H76.5V37.4L89.4 24H98.5L83 39.5L99 56H90L76.5 42V56H70Z"/>
+  </g>
+  <circle cx="96" cy="10" r="4.6" fill="#FF9FE2"/>
+  <circle cx="62" cy="74" r="4.6" fill="#AC85FF"/>
+  <circle cx="12" cy="30" r="4.6" fill="#52EAFF"/>
 </svg>

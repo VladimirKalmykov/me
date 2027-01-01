@@ -116,6 +116,17 @@ await mkdir(output, { recursive: true });
 await stage('index.html', 'index.html');
 for (const file of portfolioFiles) await stage('portfolio/' + file, 'portfolio/' + file);
 
+// Local review only. The normal build always starts from an empty dist
+// and the public allowlist. No photo paths are resolved in CI.
+if (process.argv.includes('--local-lumera')) {
+  if (process.env.CI) throw new Error('Local artwork cannot be staged in CI');
+  const images = ['wrap', 'reverse'].map(side => 'art/local/' + side + '.webp');
+  for (const image of images) await stage('portfolio/' + image, 'portfolio/' + image);
+  const loader = join(output, 'portfolio/load.js');
+  await writeFile(loader, (await readFile(loader, 'utf8')) +
+    `\nDesignAssets.steps.find(step=>step.id==='packaging').images=${JSON.stringify(images)};\n`);
+}
+
 for (const profile of ['general']) {
   for (const lang of ['ru', 'en']) {
     const { directory, rendered } = page(profile, lang);

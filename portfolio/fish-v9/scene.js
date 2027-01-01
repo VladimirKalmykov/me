@@ -4,7 +4,7 @@ import * as S from './shaders.js';
 import {choreograph} from './motion.js';
 import {createWater} from './water.js';
 import {createFall} from './fall.js';
-import {createTitle,titleTime,revealTime} from './title.js';
+import {createCable,readInk,leadIDs,widths,spread,palette,power,brushHalf,stringSpan,spliceAt,density,penSize} from './title.js';
 
 // Integrated from goldfish-rig-v9. No playback loop, document events or
 // global Three.js instance: all frames use the portfolio's active time.
@@ -12,96 +12,6 @@ const tempo=1.5,transfer=16.36,stringsAt=16.56/tempo;
 const sat=x=>Math.min(1,Math.max(0,x));
 const ease=(a,b,v)=>{const t=sat((v-a)/(b-a));return t*t*(3-2*t)};
 const V=(...a)=>new T.Vector3(...a);
-const palette=[[82,234,255],[255,159,226],[172,133,255]];
-// The same caudal rays carry the drawing from the fish to the last screen.
-// The projected spread of the brush grows by only eight percent.
-const leadIDs=[90,91,92,94,95,97,100,102,105,108,109];
-const spread=[-1,-.79,-.63,-.416,-.246,-.025,.169,.392,.55,.795,1];
-const widths=[.93,.81,.94,1.04,.86,1.08,.88,.94,1.02,.82,.97];
-const brushHalf=aspect=>.102-.047*ease(.52,1.55,aspect);
-const stringSpan=aspect=>2*1.08*brushHalf(aspect);
-const power=g=>.80+.145*g;
-// The independent endpoint owns its geometry, camera and uniforms. It
-// needs neither the GLB nor a final skeletal evaluation after a resize.
-function stringObject(ink){
- const camera=new T.PerspectiveCamera(90,1,.1,3);
- camera.position.z=1;
- const geom=new T.BufferGeometry(),indices=[];
- const segments=256,perRay=2*(segments+1);
- const attr=(name,n)=>{
-   const a=new T.BufferAttribute(new Float32Array(perRay*leadIDs.length*n),n);
-   geom.setAttribute(name,a);return a;
- };
- const p=attr('position',3),d=attr('direction',3),tone=attr('tone',3),pen=attr('pen',4);
- const energy=attr('energy',1),r=attr('strandWidth',1),column=attr('column',1);
- leadIDs.forEach((id,i)=>{
-   const [c,g]=ink.lines[id],k=perRay*i;
-   for(let a=0;a<perRay;a++){
-     const v=k+a,s=Math.floor(a/2)/segments;
-     p.setXYZ(v,spread[i],1.1-2.2*s,0);d.setXYZ(v,0,-1,0);
-     tone.setXYZ(v,...palette[c].map(a=>a/255));
-     pen.setXYZW(v,2*(a%2)-1,s,widths[i],id*.618034%1);
-     energy.setX(v,power(g));r.setX(v,widths[i]);column.setX(v,spread[i]);
-   }
-   for(let a=k;a<k+perRay-2;a+=2)indices.push(a,a+1,a+2,a+2,a+1,a+3);
- });
- geom.setIndex(indices);
- const uniforms={uTime:{value:0},uPixels:{value:new T.Vector2()},uExposure:{value:1.03},
-   uWeight:{value:1},uStream:{value:1},uColumns:{value:0}};
- const mat=new T.ShaderMaterial({uniforms,vertexShader:S.strokeVS,fragmentShader:S.strokeFS,
-   side:T.DoubleSide,transparent:true,depthTest:false,depthWrite:false,blending:T.AdditiveBlending});
- mat.forceSinglePass=true;
- const mesh=new T.Mesh(geom,mat);
- mesh.name='CaudalStrings';mesh.frustumCulled=false;
- mesh.userData.rays=leadIDs.slice();
- // The very same vertices go from perfectly straight to a slight bow.
- // A charge samples these segments, so it cannot drift off its strand.
- const levels=leadIDs.map(id=>power(ink.lines[id][1]));
- for(const a of [p,d,energy])a.setUsage(T.DynamicDrawUsage);
- function bend(lanes,shape,w,h,angle){
-   lanes.forEach((lane,i)=>{
-     const k=i*perRay;
-     for(let j=0;j<=segments;j++){
-       const idx=k+2*j;
-       const {x,y,light}=shape(lane,i,j,segments);
-       for(let a=idx;a<=idx+1;a++){
-         p.setXYZ(a,2*x/w-1,1-2*y/h,0);energy.setX(a,levels[i]*light);
-       }
-     }
-     for(let j=k;j<k+perRay;j+=2){
-       let a=Math.max(k,j-2),b=Math.min(k+perRay-2,j+2);
-       if(angle===2*Math.PI&&(j===k||j===k+2||j===k+perRay-2)){a=k+perRay-4;b=k+4}
-       d.setXYZ(j,p.getX(b)-p.getX(a),p.getY(b)-p.getY(a),0);
-       d.setXYZ(j+1,d.getX(j),d.getY(j),0);
-     }
-     // Keep only the visible stretch for the passing packets. Use a
-     // distance lookup so the front never slows down around the curve.
-     if(angle>=2*Math.PI)return;
-     lane.path??=new Float32Array(3*(segments+1));
-     const points=lane.path;
-     let from=0,to=0,total=0;
-     for(let j=0;j<=segments;j++){
-       const a=k+2*j,q=3*j;
-       const x=(1+p.getX(a))*w/2,y=(1-p.getY(a))*h/2;
-       if(j){
-         const dist=Math.hypot(x-points[q-3],y-points[q-2]);
-         const part=py=>total+dist*sat((py-points[q-2])/(y-points[q-2]));
-         if(y>points[q-2]){
-           if(points[q-2]<-28)from=part(-28);
-           if(points[q-2]<h+28)to=part(h+28);
-         }
-         total+=dist;
-       }
-       points[q]=x;points[q+1]=y;points[q+2]=total;
-     }
-     const follow=ease(.02,.53,angle);
-     lane.from=from*(1-follow)+Math.max(0,total-h*.91)*follow;
-     lane.to=to*(1-follow)+total*follow;
-   });
-   p.needsUpdate=d.needsUpdate=energy.needsUpdate=true;
- }
- return {mesh,camera,uniforms,bend};
-}
 function lights(scene){
  const N=32,geo=new T.BufferGeometry();
  const p=new T.BufferAttribute(new Float32Array(12*N),3);
@@ -406,10 +316,7 @@ export async function prepareFish(){
  const asset=name=>new URL('../art/goldfish-v9/'+name,import.meta.url);
  const [model,ink]=await Promise.all([
    new GLTFLoader().loadAsync(asset('goldfish.glb').href),
-   fetch(asset('ink.json')).then(res=>{
-     if(!res.ok)throw Error('Missing fish strokes: '+res.status);
-     return res.json();
-   })
+   readInk()
  ]);
  return ()=>createDive(model,ink);
 }
@@ -437,17 +344,15 @@ async function createDive(model,ink){
 
  const pose=choreograph(T,model,fish,camera);
  const drawFall=createFall(T,take,pose,tempo);
- const strings=stringObject(ink);
- const title=createTitle(strings,spread,widths,palette,ink,leadIDs);
+ const cable=createCable(ink);
  let width,height,aspect,ratio;
  function resize(w,h){
-   const dpr=Math.min(devicePixelRatio,Math.sqrt(1.46e6/(w*h)),2.25);
+   const dpr=density(w,h);
    if(width===w&&height===h&&ratio===dpr)return;
    width=w;height=h;ratio=dpr;aspect=w/h;
    renderer.setDrawingBufferSize(w,h,dpr);
    uniforms.uPixels.value.set(canvas.width,canvas.height);
-   uniforms.uWeight.value=(.30+.00029*Math.min(canvas.width,canvas.height*1.57))*1.22;
-   strings.uniforms.uPixels.value.set(canvas.width,canvas.height);
+   uniforms.uWeight.value=penSize(canvas.width,canvas.height);
  }
  const view=V(),inv=new T.Quaternion(),origin=V();
  const socket=find('MouthSocket'),eyes=[find('Eye_L'),find('Eye_R')];
@@ -460,14 +365,11 @@ async function createDive(model,ink){
  function render(seconds,w,h,entry,age){
    resize(w,h);
    const t=seconds*tempo;
-   // The ring is built from the same eleven caudal strips.
    if(t>=transfer){
-     if(take.parent){scene.remove(take);scene.add(title.group)}
-     title.project(seconds-stringsAt,w,h,stringSpan(aspect),uniforms.uWeight.value,uniforms.uPixels.value);
-     renderer.render(scene,strings.camera);
+     cable.project(seconds-stringsAt,w,h,uniforms.uPixels.value);
+     renderer.render(cable.scene,cable.camera);
      return;
    }
-   if(!take.parent){scene.remove(title.group);scene.add(take)}
    const cycles=pose(Math.max(0,t),aspect);
    if(t<0){
      pose.cameraPosition(t,aspect,camera.position);
@@ -496,11 +398,11 @@ async function createDive(model,ink){
    }
 
    sparks.flush();
-   water(seconds,camera,true,t);
+   water(seconds,camera,true,t,seconds-stringsAt);
    renderer.render(scene,camera);
  }
  // Upload the buffers and warm both projections before the pen starts.
  render(0,320,180);
- render(stringsAt+revealTime,320,180);
- return {canvas,render,stringsAt,title,hold:stringsAt+titleTime};
+ render(stringsAt+spliceAt,320,180);
+ return {canvas,render,stringsAt,cable,hold:stringsAt+spliceAt};
 }

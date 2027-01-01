@@ -18,8 +18,12 @@ const base = new URL('https://vladimirkalmykov.github.io/me/');
 if (home !== await readFile(join(project, 'index.html'), 'utf8') || /<iframe\b/i.test(home)) {
   throw new Error('Expected the interactive home at the project root');
 }
-for (const id of ['start', 'author', 'expertise', 'architecture', 'kiosks', 'packaging', 'booklet', 'media']) {
+for (const id of ['start', 'author', 'expertise', 'architecture', 'kiosks', 'packaging', 'media']) {
   if (!home.includes('id="' + id + '"')) throw new Error('Missing scene ' + id);
+}
+if (home.includes('#booklet') || !home.includes('href="#packaging" aria-label="Полиграфия"') ||
+    !home.match(/id="packaging"[\s\S]*?href="#media"/)) {
+  throw new Error('Expected a single print chapter leading to media');
 }
 for (const [, address] of home.matchAll(/(?:src|href)="([^"]+)"/g)) {
   if (external.test(address) || address.startsWith('#')) continue;

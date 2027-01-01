@@ -192,7 +192,7 @@ export function createFall(T,scene,pose,tempo){
   }
   function render(t,camera,canvas,swallow,forward,entry,width,height,sinceRelease=1){
     if(aspect!==camera.aspect)align(camera);
-    mesh.visible=t<12/tempo+.32;
+    mesh.visible=sinceRelease>=0&&t<12/tempo+.32;
     if(!mesh.visible)return;
     const s=Math.max(.83,Math.min(1.5,height/590,width/820));
     const dx=2*s/width,dy=2*s/height;

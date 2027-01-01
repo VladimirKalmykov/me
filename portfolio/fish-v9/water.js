@@ -1,3 +1,23 @@
+import { descent } from './title.js';
+import { captionInk } from '../caption.js';
+import { addJellies, jellyVertex, jellyFragment } from './jellies.js';
+
+function oceanCaption(T){
+  const english=/^en(-|$)/i.test(new URLSearchParams(location.search).get('lang')||document.documentElement.lang);
+  const words=english?['GRAPHICS &','ANIMATION']:['ГРАФИКА И','АНИМАЦИЯ'];
+  const rows=words.map(word=>captionInk(word,'#1c3944','solid').canvas);
+  const canvas=document.createElement('canvas'),pad=24,gap=23;
+  canvas.width=2*pad+Math.max(rows[0].width,rows[1].width);
+  canvas.height=2*pad+rows[0].height+gap+rows[1].height;
+  const c=canvas.getContext('2d');
+  let top=pad;
+  for(const row of rows){
+    c.drawImage(row,Math.round((canvas.width-row.width)/2),top);
+    top+=row.height+gap;
+  }
+  return new T.CanvasTexture(canvas);
+}
+
 // An optional stage behind the drawing. One immutable mesh, no image assets,
 // frame buffers or per-frame geometry updates. Screen coordinates are bottom-up.
 export function createWater(T, scene) {
@@ -8,7 +28,7 @@ export function createWater(T, scene) {
   const cyan=[82,234,255],pink=[255,159,226],violet=[172,133,255];
   const palette=[cyan,violet,pink,cyan,violet,cyan,pink];
   const staticPoint = [0,0,0];
-  // kind 0: water, 1: stone, 2: fine filaments, 3: air.
+  // kind 0: water, 1: stone, 2: fine filaments, 3: air, 4: lettering, 5/6: jelly ink/light.
   function vertex(x,y,depth,c,power,kind=1,u=0,v=0,motion=staticPoint) {
     const i = p.length / 3;
     p.push(x,y,depth);
@@ -28,6 +48,13 @@ export function createWater(T, scene) {
   const blue = [2,14,22];
   for (const x of [0,1]) for (const y of [0,1]) vertex(x,y,0,blue,1,0);
   quad(0,1,3,2);
+
+  // Draw behind every ledge. The distant plane shares the dive projection.
+  const lettering=oceanCaption(T);
+  const label=p.length/3, labelStart=opening.length;
+  for(const u of [0,1])for(const v of [0,1])
+    vertex(.5,.817,18,[255,255,255],1,4,u,v);
+  quad(label,label+1,label+3,label+2);
 
   // Each shelf has a broken outline and two planes. Keep the edges of the
   // canyon asymmetric, with the illuminated facets pointing into open water.
@@ -225,6 +252,9 @@ export function createWater(T, scene) {
     }
   }
 
+  // Do not submit the trailing bell geometry until the camera reaches the floor.
+  const canyonCount=indices.length;
+  addJellies(vertex,quad);
   const geometry=new T.BufferGeometry();
   for(const [key,data,size] of [['position',p,3],['ink',ink,4],['detail',detail,3],['wind',wind,3]])
     geometry.setAttribute(key,new T.Float32BufferAttribute(data,size));
@@ -232,7 +262,8 @@ export function createWater(T, scene) {
   geometry.setIndex(opening.concat(indices));
   const uniforms={
     clockSec:{value:0}, opacityWater:{value:0}, aspect:{value:1},
-    parallax:{value:new T.Vector3()}
+    parallax:{value:new T.Vector3()},
+    lettering:{value:lettering},letterHeight:{value:lettering.image.height/lettering.image.width}
   };
   const material=new T.ShaderMaterial({
     uniforms, transparent:true, side:T.DoubleSide, depthWrite:false, depthTest:false,
@@ -241,7 +272,7 @@ export function createWater(T, scene) {
       attribute vec3 detail;
       attribute vec3 wind;
       uniform vec3 parallax;
-      uniform float aspect,clockSec;
+      uniform float aspect,clockSec,letterHeight;
       varying vec3 vDetail;
       varying vec4 vInk;
       varying vec2 screen;
@@ -250,7 +281,16 @@ export function createWater(T, scene) {
         vec2 xy=position.xy;
         if(detail.x>.5)xy+=parallax.xy/(parallax.z+position.z);
         shimmer=0.;
-        if(detail.x>2.5){
+        if(detail.x>4.5){
+          ${jellyVertex}
+        }else if(detail.x>3.5){
+          float width=.85*min(mix(.79,.56,smoothstep(.56,1.28,aspect)),.84/aspect);
+          vec2 span=width*vec2(1.,aspect*letterHeight)*22./(parallax.z+position.z);
+          xy+=(detail.yz-.5)*span;
+          // Rise from below the ribbon as the three lights break away.
+          float rise=clamp(clockSec+1.,0.,3.);
+          xy.y+=rise*(.047+.023*rise)-.245*(1.-smoothstep(-1.08,.25,clockSec));
+        }else if(detail.x>2.5){
           xy+=detail.yz*wind.z*1.86*min(vec2(1.,aspect),vec2(1./aspect,1.));
           xy+=vec2(.014*sin(wind.x+clockSec*.78),clockSec*wind.y);
           shimmer=wind.x+1.18*clockSec;
@@ -274,13 +314,20 @@ export function createWater(T, scene) {
       varying vec2 screen;
       varying float shimmer;
       uniform float opacityWater;
+      uniform sampler2D lettering;
       void main(){
-        float a=vInk.a;
+        float a=vInk.a*opacityWater;
         vec3 c=vInk.rgb;
         if(vDetail.x<.5){
           float x=abs(screen.x-.5)*2.;
           float pool=.42*screen.y*screen.y+.48*x*x;
           c=mix(vec3(1.,4.,9.)/255.,c,pool);
+        }else if(vDetail.x>4.5){
+          ${jellyFragment}
+        }else if(vDetail.x>3.5){
+          vec4 ink=texture2D(lettering,vDetail.yz);
+          c=ink.rgb;
+          a=ink.a*(1.-smoothstep(.94,1.,screen.y));
         }else if(vDetail.x>2.5){
           // An air bubble is a pair of moving arcs and a reflected glint.
           // The middle stays optically clear. No sprite or bloom buffer.
@@ -315,7 +362,7 @@ export function createWater(T, scene) {
           c=mix(c,vec3(.86,.97,1.),.135*crest*crest);
           a*=(line+glow)*(.79+.26*crest+.13*crest*crest);
         }
-        gl_FragColor=vec4(c,opacityWater*a);
+        gl_FragColor=vec4(c,a);
       }
     `
   });
@@ -329,18 +376,20 @@ export function createWater(T, scene) {
     const f=Math.min(1,Math.max(0,(x-a)/(b-a)));
     return f*f*(3-2*f);
   }
-  return function water(t,camera,enabled,cue=t) {
-    const opacity=enabled ? smooth(-.75,0,cue)*(1-smooth(14.30,16.18,cue)) : 0;
+  return function water(t,camera,enabled,cue=t,flight) {
+    const opacity=enabled ? smooth(-.75,0,cue)*(1-smooth(14.86,16.34,cue)) : 0;
     uniforms.opacityWater.value=opacity;
-    backdrop.visible=opacity>0;
+    backdrop.visible=enabled&&(cue<0||opacity>0);
     if(!backdrop.visible)return;
-    if(cue<=6.50)geometry.setDrawRange(0,originalCount);
-    else geometry.setDrawRange(originalCount,diveCount);
+    // Only the lettering is visible before the water fades in.
+    if(cue<0&&!opacity)geometry.setDrawRange(labelStart,6);
+    else if(cue<=6.50)geometry.setDrawRange(0,originalCount);
+    else geometry.setDrawRange(originalCount,cue<13.8?canyonCount:diveCount);
     const a=camera.aspect;
     const f=.5/Math.max(.43,Math.tan(camera.fov*Math.PI/360));
     // Negative camera displacement moves the water up. Each depth plane
     // receives a distinct projected offset, with only a little lateral drift.
-    uniforms.parallax.value.set(-.031*camera.position.x*f/a,-camera.position.y*f,camera.position.z);
+    uniforms.parallax.value.set(-.031*camera.position.x*f/a,-camera.position.y*f+descent(flight).travel*4.8,camera.position.z);
     uniforms.aspect.value=a;
     uniforms.clockSec.value=t;
   };

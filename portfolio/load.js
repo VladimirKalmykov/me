@@ -10,12 +10,10 @@ const DesignAssets=(()=>{
     })),
     {id:'author',scripts:['author.js']},
     {id:'expertise',font:handwriting,scripts:['engineering.js','currents.js','inscription.js','expertise.js']},
-    {id:'architecture',scripts:['engineering.js','architecture.js']},
+    {id:'architecture',three:true,scripts:['engineering.js','paint.js','charges.js','proof.js','architecture.js']},
     {id:'kiosks',scripts:['engineering.js','kiosk-tablet.js','kiosk-headset.js','kiosks.js']},
-    {id:'packaging',three:true,scripts:['drawing.js','proof.js','assortment.js','seal.js','scene.js'],images:['art/wrap.svg','art/reverse.svg']},
-    {id:'booklet',three:true,scripts:['drawing.js','skeletons.js','print-show.js','print.js','interior.js','lettering.js'],
-      font:handwriting,images:['art/flyer-front.svg','art/flyer-back.svg','art/studio-wall.webp'],duration:12360},
-    {id:'media',scripts:['engineering.js','currents.js','media.js']}
+    {id:'packaging',three:true,scripts:['drawing.js','paint.js','charges.js','proof.js','assortment.js','seal.js','scene.js'],images:['art/wrap.svg','art/reverse.svg']},
+    {id:'media',scripts:['charges.js','media.js']}
   ];
   const modules=new Map(),resources=new Map();
   const define=(key,value)=>modules.set(key,value);
@@ -49,7 +47,7 @@ const DesignAssets=(()=>{
     return ready;
   }
   // The model is fetched only when the chapter is next or requested.
-  // The fish imports the same Three.js module as the print studios.
+  // The fish imports the same Three.js module as the packaging scene.
   let dive;
   function loadFish(){
     return dive??=import('./fish-v9/scene.js')
@@ -64,23 +62,38 @@ const DesignAssets=(()=>{
       .then(face=>document.fonts.add(face))
       .catch(error=>{noteFont=null;throw error});
   }
+  let cover;
   async function load(index,priority){
-    const {scripts,images=[],duration,font,three}=steps[index];
+    const {scripts,images=[],font,three}=steps[index];
     const files=scripts.map(url=>resource(url,priority,false));
     const pictures=images.map(url=>resource(url,priority,true));
+    const scene=steps[index].id;
+    if(scene==='architecture'||(scene==='expertise'&&priority==='high')){
+      // Both scenes rasterise their lettering once, including on a cold deep link.
+      files.push(document.fonts.load('800 152px Geologica','ГРАФИКА GRAPHICS').catch(()=>{}));
+    }
+    if(scene==='architecture'){
+      files.push(import('./network-kit.js').then(kit=>define('network-kit',kit)));
+      files.push(import('./workspace.js').then(kit=>define('workspace',kit)));
+      files.push(import('./fish-v9/title.js').then(async bundle=>{
+        const ink=await bundle.readInk();
+        define('input-cable',()=>({bundle,ink}));
+      }));
+    }
     if(three&&!modules.has('three'))files.push(import('three').then(T=>define('three',T)));
-    if(steps[index].id==='expertise'&&priority==='high')files.push(loadFish());
+    if(scene==='expertise'&&priority==='high')files.push(loadFish());
     if(font)files.push(loadNoteFont(font));
-    if(duration)files.push(document.fonts.ready);
     await Promise.all([...files,...pictures]);
-    return Promise.all(pictures);
+    const ready=await Promise.all(pictures);
+    if(scene==='packaging')cover=ready[0];
+    return ready;
   }
   function mount(index,images){
-    const {factory,id,duration}=steps[index];
-    if(duration)return get('studio')(id,duration,get(id),images);
+    const {factory,id}=steps[index];
     return get(factory||id)(images);
   }
-  return {steps,load,mount,define,get};
+  const overview=new URLSearchParams(location.search).get('view')==='overview';
+  return {steps,load,mount,define,get,overview,get cover(){return cover}};
 })();
 
 // The status bars animate only in CSS while the screen is visible.

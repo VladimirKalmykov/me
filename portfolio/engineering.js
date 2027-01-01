@@ -1,26 +1,6 @@
-// Browser outline and tips in the architecture sketch.
-DesignAssets.define('window-sketch',()=>{
-  const colors=Sources.palette();
-  const anchors=[[103,-42],[-103,-42],[0,77]];
-  const zoom=h=>Math.min(document.documentElement.clientWidth/249,h/195,1780/236);
-  function tip(c,x,y,index,size){
-    const col=colors[index];
-    const r=24*size;
-    const g=c.createRadialGradient(x,y,0,x,y,r);
-    g.addColorStop(0,'#ffffff');
-    g.addColorStop(.09,col+'ca');
-    g.addColorStop(.34,col+'4b');
-    g.addColorStop(1,col+'00');
-    c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r);
-    c.fillStyle='#f6fcff';
-    c.beginPath();c.arc(x,y,1.85*size,0,Math.PI*2);c.fill();
-  }
-  return {colors,anchors,zoom,tip};
-});
-
-// Lazy Canvas 2D scenes share the landing clock, including visibility,
+// Lazy engineering scenes share the landing clock, including visibility,
 // transition, manual pause and cancellation of a pending automatic handoff.
-DesignAssets.define('engineering',(id,duration,makeDrawing,samples,prepareAt,startAt)=>{
+DesignAssets.define('engineering',(id,duration,makeDrawing,samples,prepareAt,startAt,stillAt)=>{
   'use strict';
   if(samples){
     // Exercise partial and complete paths at low resolution while the
@@ -36,7 +16,7 @@ DesignAssets.define('engineering',(id,duration,makeDrawing,samples,prepareAt,sta
     return;
   }
   const section=document.getElementById(id);
-  const canvas=section.querySelector('canvas');
+  const canvas=section.querySelector(id==='architecture'?'canvas[role=img]':'canvas');
   const studio=canvas.parentElement;
   const button=section.querySelector('.start');
   const {clock,reduced,action,finished,cancelAutomatic}=DesignMotion;
@@ -51,19 +31,19 @@ DesignAssets.define('engineering',(id,duration,makeDrawing,samples,prepareAt,sta
   function reset(){
     playing=!reduced.matches;
     replay=!playing&&Number.isFinite(duration);
-    elapsed=playing?(startAt??0):Number.isFinite(duration)?duration:2500;
+    elapsed=playing?(startAt??0):Number.isFinite(duration)?(stillAt??duration):2500;
     prepared=false;
     dirty=true;
     controls();
   }
-  function draw(dt,depth){
+  function draw(dt,depth,snapshot=false){
     // A cold graphics context may miss several frames on first use. Keep
     // the three individual strikes legible even then (60 ms apart).
     if(expertise&&elapsed<2900)dt=Math.min(dt,50);
-    if(expertise&&elapsed>=10000&&elapsed<duration-4000)dt=Math.min(dt,80);
+    if((expertise&&elapsed>=10000)||id==='architecture')dt=Math.min(dt,80);
     // Chrome can expose the new preference before firing a change event.
-    // Settle the title before checking for an automatic handoff.
-    if(expertise&&playing&&reduced.matches)reset();
+    // Settle the scene before checking for an automatic handoff.
+    if(playing&&reduced.matches)reset();
     const before=elapsed;
     if(playing)elapsed=Math.min(duration,elapsed+dt);
     if(dirty){
@@ -75,9 +55,11 @@ DesignAssets.define('engineering',(id,duration,makeDrawing,samples,prepareAt,sta
       if(canvas.width!==w)canvas.width=w;
       if(canvas.height!==h)canvas.height=h;
     }
-    const handoff=section.inert&&!reduced.matches&&(expertise&&!section.hasAttribute('data-lift')||
-      id==='architecture'&&document.getElementById('kiosks').hasAttribute('data-active'));
-    if((dirty||playing||handoff)&&width&&height){
+    const handoff=section.inert&&!reduced.matches&&expertise&&!section.hasAttribute('data-lift');
+    // The city's exit only changes CSS. Repaint the WebGL buffer once if
+    // a fast reversal actually needs to copy it, not on every kiosk frame.
+    const present=id==='architecture' ? snapshot||playing&&!section.inert : playing||handoff;
+    if((dirty||present)&&width&&height){
       render(elapsed/1000,width,height,dpr,reduced.matches,handoff?depth:0);
     }
     dirty=false;

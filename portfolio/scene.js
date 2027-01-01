@@ -34,16 +34,8 @@ DesignAssets.define('packaging',async (images) => {
   const clamp = (x,l=0,h=1) => Math.min(h,Math.max(l,x));
   const ease = (x,a,b) => { const t=clamp((x-a)/(b-a)); return t*t*(3-2*t); };
   const vector = (x,y,z) => new T.Vector3(x,y,z);
-  const W=375, H=263, D=55, R=1.3;
+  const {W,H,D,R,uv,flatHeight,units,entry}=DesignAssets.get('plate');
   const zTop=D/2;
-
-  // The front and all four flaps share a single uncut texture. IDML
-  // coordinates are in points, measured from the front page's upper left.
-  const page = { w:1434.61417, h:1123.08661, x:187.66604, y:193.76053, wLid:1062.96713, hLid:745.48682 };
-  function uv(x,y) {
-    return [(page.x+(x/W+.5)*page.wLid)/page.w,1-(page.y+(.5-y/H)*page.hLid)/page.h];
-  }
-
   const [print,reverse]=images.map(image=>{
     const tex=new T.Texture(image);
     tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
@@ -51,8 +43,8 @@ DesignAssets.define('packaging',async (images) => {
     return tex;
   });
   const highlight = {value:0};
-  const coverage={value:1},studio={value:0};
-  function paper(map,amount=coverage,castEdge={value:-1000}) {
+  const studio={value:0};
+  function paper(map,amount={value:1},castEdge={value:-1000}) {
     return new T.ShaderMaterial({
       side:T.DoubleSide,
       uniforms:{art:{value:map},sweep:highlight,coverage:amount,studio,castEdge},
@@ -250,11 +242,7 @@ DesignAssets.define('packaging',async (images) => {
   cage.rect(-x,y,W,H,z,128,389,0x84ffe5,1.2);
   for(let i=-5;i<=5;i++)cage.path([[i*30,-y,-z],[i*30,y,-z]],92+(i+5)*10,278+(i+5)*10,0x29736e,1);
   const traceCage=cage.build();
-  // Derive the SVG frame from the very same four UV cuts as the mesh.
-  const px=mm=>uv(mm,0)[0]*1550,py=mm=>(1-uv(0,mm)[1])*1213.5;
-  const proof=DesignAssets.get('proof')(canvas,{
-    l:px(-x),r:px(x),t:py(y),b:py(-y),x0:px(-x-D),x1:px(x+D),y0:py(y+D),y1:py(-y-D)
-  });
+  const proof=DesignAssets.get('proof')(canvas);
 
   const {reduced,clock,label,action}=DesignMotion;
   const tools=$('.tools');
@@ -267,15 +255,16 @@ DesignAssets.define('packaging',async (images) => {
   ));
   // The pen, ink, tilt and folds hand off on the same frame. Give each
   // action its own interval rather than scaling the complete animation.
-  const colorAt=proof.finish,tiltAt=colorAt+310;
+  const colorAt=proof.finish,tiltAt=Math.max(2520,colorAt+310);
   const cageAt=tiltAt+402,landAt=cageAt+410,assembled=landAt+1600;
   await proof.prepareLid();
   const range=DesignAssets.get('assortment')({
     T,scene,model,sheet,base,print,reverse,proof,paper,W,H,D,R,ease,mix,corners,camera,assembled
   });
   const seal=DesignAssets.get('seal')(canvas);
-  const checkedAt=range.finish+seal.checked,stillAt=range.finish+seal.stillAt;
-  const duration=checkedAt+1000, end=.56;
+  const stillAt=range.finish+seal.checked,leaveAt=range.finish+seal.leave;
+  const duration=range.finish+seal.period, end=.56;
+  const fromSeal=new URLSearchParams(location.search).get('from')==='seal';
   const stills=[602,colorAt,tiltAt,landAt,landAt+510,landAt+940,assembled,range.spreadAt,duration];
   let elapsed=reduced.matches?duration:0, running=!reduced.matches;
   let spinX=0,spinY=0,rotation=null,drag=null,dirtySize=true;
@@ -293,17 +282,24 @@ DesignAssets.define('packaging',async (images) => {
     const span=b-a,u=(t-a)/span;
     return x+(y-x)*u*u*(3-2*u)+span*u*(1-u)*(v*(1-u)-w*u);
   }
-  const invalidate=clock(section,render,()=>{
+  const invalidate=clock(section,render,(_id,throughGlass)=>{
     running=!reduced.matches;
-    elapsed=running?0:duration;
+    elapsed=running?(throughGlass?entry:fromSeal?range.spreadAt:0):duration;
+    if(running&&throughGlass){
+      for(const target of [$('.intro'),$('footer')]){
+        target.animate([{opacity:0},{opacity:1}],{duration:425,easing:'ease-out'});
+      }
+    }
     focus=0;inspect=false;change=null;
     proof(0,0);
+    proof.lights(0,null);
+    lastLights=null;
     seal.draw(0,0,0);
     canvas.style.visibility='hidden';
     spinX=spinY=0;
     rotation=drag=null;
     sync(end*progress());
-  });
+  },undefined,releaseLights);
   function field(height,cam=camera){
     cam.fov=2*Math.atan(height/2640)*180/PI;
     cam.updateProjectionMatrix();
@@ -333,8 +329,9 @@ DesignAssets.define('packaging',async (images) => {
     const tilt=ease(elapsed,tiltAt,tiltAt+710);
     const ms=elapsed-cageAt;
     traceCage(ms,1-ease(ms,413,540));
-    coverage.value=ease(elapsed,colorAt,tiltAt);
-    sheet.visible=coverage.value>0;
+    // The fully painted proof covers the opaque sheet until the lighting
+    // takes over. Fading both layers would let the dark background bleed in.
+    sheet.visible=elapsed>=tiltAt-88;
     orbit.visible=ms>70;
     for(const ring of orbit.children.slice(0,-1))ring.geometry.setDrawRange(0,Math.floor(257*ease(ms,70,540)));
     plane.material.opacity=.47*ease(ms,190,545);
@@ -365,26 +362,94 @@ DesignAssets.define('packaging',async (images) => {
     return {land,fold,tilt,tour};
   }
 
-  function render(dt,depth){
+  // The same three lights live on the flat proof, on the camera-projected
+  // axes, on the printing row and finally on the check mark.
+  const handles=[[1,0,0],[0,1,0],[0,0,1]];
+  let lastLights,lastSize;
+  // Sample the visible pose, including a paused or manually skipped frame.
+  // The receiving scene can now continue from the same pixels on any aspect.
+  function releaseLights(){
+    if(!lastLights)return null;
+    const {left,top}=canvas.getBoundingClientRect();
+    const points=lastLights.map(({x,y,alpha})=>({
+      x:(left+x)/innerWidth,y:(top+y)/innerHeight,alpha
+    }));
+    proof.lights(0,null);
+    return {points,size:lastSize};
+  }
+  function illuminate(departure,depth){
+    const ms=elapsed-range.finish;
+    const w=canvas.clientWidth,h=canvas.clientHeight;
+    const scale=clamp(Math.min(w,h)/560,.69,1.18);
+    const size=mix(scale,clamp(seal.size/141,.47,.84),ease(ms,-260,50));
+    if(departure||section.dataset.lift==='press')return;
+    if(reduced.matches||focus>.3||depth>.2||elapsed<310){
+      lastLights=null;
+      return proof.lights(elapsed,null);
+    }
+    const project=v=>{
+      v.project(camera);
+      return {x:w*(.5+v.x*.5),y:h*(.5-v.y*.5)};
+    };
+    const join=(a,b,u,arch=0)=>({x:mix(a.x,b.x,u),
+      y:mix(a.y,b.y,u)-4*u*(1-u)*arch,alpha:mix(a.alpha??1,b.alpha??1,u)});
+    const drawing=elapsed<landAt?proof.points(elapsed):null;
+    if(elapsed<colorAt){
+      lastLights=drawing;
+    }else if(ms>=0){
+      lastLights=handles.map((_,i)=>seal.point(i,ms));
+    }else{
+      const cam=model.worldToLocal(camera.position.clone());
+      lastLights=handles.map(([ax,ay,az],i)=>{
+        const pin=project(model.localToWorld(vector(ax*W/2,ay*H/2,az*zTop)));
+        const reach=42+13*Math.sin(i*2+elapsed*.006);
+        const tip=project(model.localToWorld(vector(ax*(W/2+reach),ay*(H/2+reach),az*(zTop+reach*2.5))));
+        const front=cam.x*ax+cam.y*ay+cam.z*az;
+        const attach=ease(elapsed,colorAt,landAt);
+        const print=ease(elapsed,range.start,range.dropAt);
+        let p=tip;
+        if(drawing){
+          p=join(drawing[i],tip,attach,h*(i===1?.05:i===2?-.17:.16));
+          p.x+=Math.sin(Math.PI*attach)*w*[.06,-.15,-.07][i];
+        }
+        // Keep the far handle visible like a modelling gizmo, with a dimmer core.
+        p.alpha=1-.48*ease(elapsed,landAt+530,assembled)*(1-ease(front,-340,120));
+        if(attach>.85&&print<.08)p.pin=pin;
+        if(print)p=join(p,project(range.scan(elapsed,i)),print,h*.06);
+        if(ms>-494)p=join(p,seal.point(i,0),ease(ms,-494,0),h*.038);
+        return p;
+      });
+    }
+    if(lastLights){
+      const fade=(1-ease(focus,0,.3))*(1-ease(depth,0,.2));
+      for(const p of lastLights)p.alpha=(p.alpha??1)*fade;
+    }
+    lastSize=size;
+    proof.lights(elapsed,lastLights,size);
+  }
+  function render(dt,depth,_snapshot,departure){
     const advancing=running;
     const before=elapsed;
     if(running){
       elapsed=Math.min(duration,elapsed+dt);
-      // A slow frame must not spend the reading interval before the
-      // completed check has actually appeared.
-      if(before<checkedAt&&elapsed>=checkedAt)elapsed=checkedAt;
       running=elapsed<duration;
     }
     // Composite the box layer with the strokes until the glint is over.
     // Parking WebGL earlier can defer the first SVG frames in Chromium.
-    if(before<stillAt||!advancing||dirtySize||section.inert||change||rotation||focus){
+    // During the horizontal exit only the charges move within this layer.
+    // Leave the finished row on the compositor instead of drawing it again.
+    const sliding=departure>0&&before>=stillAt&&!focus&&!change&&!rotation;
+    if(dirtySize||!sliding&&(before<stillAt||!advancing||section.inert||change||rotation||focus)){
       if(dirtySize)resize();
       drawBoxes(dt,depth);
     }
-    seal.draw(elapsed-range.finish,focus,section.inert?depth:0);
+    seal.draw(elapsed-range.finish,focus,section.inert?depth:0,departure);
+    illuminate(departure,depth);
     sync(end*progress());
     if(advancing&&before<stillAt&&elapsed>=stillAt)DesignMotion.prepareHandoff(section);
-    if(advancing&&!running)DesignMotion.finished(section);
+    // Leave the last quarter of the three orbits to the moving page.
+    // Manual inspection and reduced motion still get a complete mark.
+    if(advancing&&before<leaveAt&&elapsed>=leaveAt)DesignMotion.finished(section);
     return running || !!rotation || !!change;
   }
   function drawBoxes(dt,depth){
@@ -421,7 +486,7 @@ DesignAssets.define('packaging',async (images) => {
     }
     if(p>.45)height+=Math.max(0,inspectionField()-height)*ease(p,.45,.515);
     const distance=1-(zTop+229)/1320;
-    const flatH=Math.max((H+2*D)/.815,(W+2*D)/(.873*camera.aspect));
+    const flatH=flatHeight(camera.aspect);
     height=mix(flatH/distance,height,tilt);
     if(tilt>0&&p<.41){
       // At intermediate inclinations the nearest two flap tips can project
@@ -440,7 +505,7 @@ DesignAssets.define('packaging',async (images) => {
     }
     height=range.pose(elapsed,focus,height,depth);
     field(height);
-    proof(elapsed,1-coverage.value,flatH*camera.aspect*(px(x)-px(-x))/W,flatH*(py(-y)-py(y))/H,depth);
+    proof(elapsed,1-ease(elapsed,tiltAt-88,tiltAt),units(flatH)*camera.aspect,units(flatH),depth);
     const retreat=ease(elapsed,range.start,range.start+510)*(1-ease(focus,.48,1));
     orbit.visible=orbit.visible&&retreat<1;
     orbit.scale.setScalar((1-.135*fold)*(1-retreat));

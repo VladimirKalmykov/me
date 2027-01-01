@@ -33,15 +33,13 @@
   <main>
     <header>
       <a class="brand" href="#start" aria-label="К началу" aria-current="location">
-        <svg class="signature" viewBox="-20 -20 40 40" aria-hidden="true"><g/><g/><g/></svg>
-        <img src="portfolio/mark.svg" width="48" height="30" alt=""></a>
+        <img src="portfolio/mark.svg" width="88" height="55" alt="VK"></a>
       <button class="chapters" aria-controls="chapters" aria-expanded="false" aria-label="Разделы"><span>Разделы</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8h20M2 16h20"/></svg></button>
       <nav id="chapters" aria-label="Разделы">
         <a href="#author">Автор</a>
         <a href="#expertise" aria-label="Комплексная экспертиза">Экспертиза</a>
         <a href="#architecture" aria-label="Архитектурные решения"><span>Архитектура</span><span class="short">Системы</span></a>
-        <a href="#packaging" aria-label="Продуктовый дизайн"><span>Продуктовый дизайн</span><span class="short">Продукты</span></a>
-        <a href="#booklet">Полиграфия</a>
+        <a href="#packaging" aria-label="Полиграфия">Полиграфия</a>
         <a href="#media">Медиа</a>
         <a href="resume/">Резюме</a>
       </nav>
@@ -53,10 +51,7 @@
       <a href="#architecture" data-group aria-label="Архитектурные решения"></a>
       <a href="#architecture" data-part="0" aria-label="Создание систем"></a>
       <a href="#kiosks" data-part="0" aria-label="Система киосков"></a>
-      <a href="#packaging" aria-label="Продуктовый дизайн"></a>
-      <a href="#booklet" data-group aria-label="Полиграфия"></a>
-      <a href="#booklet" data-part="0" aria-label="Флаер"></a>
-      <a href="#booklet" data-part="1" aria-label="Постер"></a>
+      <a href="#packaging" aria-label="Полиграфия"></a>
       <a href="#media" aria-label="Медиа"></a>
     </div>
     <div class="waiting" aria-hidden="true" inert>
@@ -84,14 +79,58 @@
     <section class="scene" inert aria-hidden="true" id="author" aria-labelledby="fullname">
       <div class="layout">
         <div class="intro">
+          <p class="eyebrow author-roles" lang="en">
+            <span>Senior / Lead Fullstack Developer</span><span>Product Engineer</span>
+          </p>
           <h2 id="fullname" aria-label="Владимир Калмыков">
             <span>Владимир</span>
             <span>Калмыков</span>
           </h2>
+          <p class="author-thesis">Создаю архитектуру и инструменты, с которыми команды выпускают продукты быстрее.</p>
+          <div class="author-contacts" role="group" aria-label="Контакты">
+            <a href="https://t.me/xperier">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.8 10.7 20.6 3.5q1.1-.4.9.9l-3.3 15.3q-.2 1.3-1.6.5l-5.8-4.4-3 2.8-.7-5.4-4.4-1.5q-1.2-.4.1-1Z"/><path d="m7.1 13.2 9.6-6-7.4 7.5 1.5 1.1"/></svg>
+              Telegram
+            </a>
+            <a href="mailto:vladimirkalmykov16@yandex.ru">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4.5" width="20" height="15" rx="2.4"/><path d="m3 6 9 7 9-7"/></svg>
+              Почта
+            </a>
+            <a href="https://github.com/VladimirKalmykov">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21.6v-2.9c-3.3 1.1-4-1.5-4-1.5-.6-1.1-1.3-1.4-1.3-1.4M15 21.6v-3c0-1-.3-1.8-.9-2.3 3.2-.3 6.4-1.6 6.4-6a5.1 5.1 0 0 0-1.4-3.6 5.1 5.1 0 0 0-.2-4.1s-1.3-.4-4.1 1.3a13 13 0 0 0-5.6 0C6.4 2.2 5.1 2.6 5.1 2.6a5.1 5.1 0 0 0-.2 4.1 5.1 5.1 0 0 0-1.4 3.6c0 4.4 3.2 5.7 6.4 6-.6.5-.9 1.3-.9 2.4"/></svg>
+              GitHub
+            </a>
+            <a href="https://www.linkedin.com/in/vladimirkalmykov/">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="2.3"/><path stroke-width="2.3" d="M7.3 10.8V17m0-10v.1M11.5 10.8V17m0-3.5a2.8 2.8 0 0 1 5.6 0V17"/></svg>
+              LinkedIn
+            </a>
+          </div>
+          <div class="author-pdfs" role="group" aria-label="Скачать резюме">
+            <span>Резюме PDF</span>
+            <a href="pdf/frontend-ru.pdf" download="Vladimir-Kalmykov-Frontend-ru.pdf" aria-label="Скачать резюме Frontend Tech Lead (PDF)">
+              Frontend Tech Lead
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v13m-5-5 5 5 5-5M4 17v4h16v-4"/></svg>
+            </a>
+            <a href="pdf/fullstack-ru.pdf" download="Vladimir-Kalmykov-Fullstack-ru.pdf" aria-label="Скачать резюме Fullstack Developer (PDF)">
+              Fullstack Developer
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v13m-5-5 5 5 5-5M4 17v4h16v-4"/></svg>
+            </a>
+          </div>
         </div>
         <div class="studio" aria-hidden="true">
-          <div class="rule"></div>
-          <div class="rule"></div>
+          <div class="author-portrait">
+            <svg class="orbits" viewBox="0 0 800 1067">
+              <path pathLength="1" d="M-64 847C-110 744 219 417 589 273C796 193 950 224 875 394"/>
+              <path pathLength="1" d="M-93 799C-69 619 392 315 717 305C934 298 938 392 863 495"/>
+              <path pathLength="1" d="M-29 895C-109 780 161 453 529 249C770 115 922 128 858 351"/>
+            </svg>
+            <img src="assets/avatar.webp" alt="" width="800" height="1067" decoding="async">
+            <svg class="orbits" viewBox="0 0 800 1067">
+              <path pathLength="1" d="M-64 847C9 1010 703 784 875 394"/>
+              <path pathLength="1" d="M-93 799C-111 934 614 837 863 495"/>
+              <path pathLength="1" d="M-29 895C82 1055 740 762 858 351"/>
+            </svg>
+          </div>
         </div>
       </div>
       <footer>
@@ -112,8 +151,7 @@
         <a class="jump" href="#expertise" aria-label="Комплексная экспертиза">Далее<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v17M5 13l7 7 7-7"/></svg></a>
       </footer>
     </section>
-    <section class="scene engineering" inert aria-hidden="true" data-chapter="expertise" id="expertise" aria-labelledby="expertise-title" aria-describedby="expertise-phrase">
-      <span hidden id="expertise-phrase">На стыке технологий и дизайна</span>
+    <section class="scene engineering" inert aria-hidden="true" data-chapter="expertise" id="expertise" aria-labelledby="expertise-title">
       <div class="layout">
         <div class="sky-stage">
           <div class="intro">
@@ -121,7 +159,7 @@
             <p>Закрываю разработку, дизайн и медиа</p>
           </div>
           <div class="studio">
-            <canvas role="img" aria-label="Потоки разработки, дизайна и медиа собираются в вихрь. Искры чертят фрагмент слова, кнопку с бумажным самолётиком и переплетённую ленту. Три огонька ныряют к золотой рыбке. Её хвост вытягивается в одиннадцать струн."></canvas>
+            <canvas role="img" aria-label="Потоки разработки, дизайна и медиа собираются в вихрь. Искры чертят слово «ИДЕЯ», кнопку с бумажным самолётиком и переплетённую ленту. В глубине воды видна надпись «Графика и анимация». Золотая рыбка ловит три огонька и ныряет мимо светящихся медуз. Её хвост вытягивается в одиннадцать световых нитей, которые ведут к дорожкам платы."></canvas>
           </div>
         </div>
       </div>
@@ -148,19 +186,17 @@
     </section>
     <section class="scene engineering" inert aria-hidden="true" data-chapter="architecture" id="architecture" aria-labelledby="architecture-title">
       <div class="layout">
-        <div class="intro">
-          <div>
-            <div class="eyebrow">Архитектурные решения</div>
-            <h2 id="architecture-title">Создание систем</h2>
+        <div class="overview">
+          <div class="intro">
+            <h2 id="architecture-title"><span>Комплексное решение</span> для вашего бизнеса</h2>
           </div>
-          <p>Продукт как связанная инженерная система</p>
         </div>
         <div class="studio">
-          <canvas role="img" aria-label="Три искры рисуют окно браузера. Камера отъезжает и открывает схему. Запрос из браузера проходит через BFF, шлюз и балансировщик к сервисам. Они обращаются к базе данных, хранилищу и ИИ-агентам. Результат вычислений возвращается в браузер."></canvas>
+          <canvas role="img" aria-label="По нитям хвоста сигнал приходит на плату. У точки входа садится вертолёт. Камера следует за сигналом через бизнес-логику и базы данных к трём ИИ-агентам. Один касается наушника, двое работают с планшетами. На общем плане видны связанные сервисы и устройства предприятия."></canvas>
         </div>
       </div>
       <footer>
-        <span class="folio">01 / 04</span>
+        <span class="folio">01 / 03</span>
         <div class="engineering-steps" role="group" aria-label="Выбрать или повторить демонстрацию">
           <a href="#architecture" aria-current="step" aria-label="Создание систем">Системы</a>
           <a href="#kiosks" aria-label="Система киосков">Киоски</a>
@@ -186,7 +222,7 @@
         </div>
       </div>
       <footer>
-        <span class="folio">01 / 04</span>
+        <span class="folio">01 / 03</span>
         <div class="engineering-steps" role="group" aria-label="Выбрать или повторить демонстрацию">
           <a href="#architecture" aria-label="Создание систем">Системы</a>
           <a href="#kiosks" aria-current="step" aria-label="Система киосков">Киоски</a>
@@ -195,7 +231,7 @@
           <span class="round"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5H9V19H6ZM15 5H18V19H15Z"/></svg></span>
           <span>Пауза</span>
         </button>
-        <a class="jump" href="#packaging" aria-label="Продуктовый дизайн">Продуктовый дизайн<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v17M5 13l7 7 7-7"/></svg></a>
+        <a class="jump" href="#packaging" aria-label="Полиграфия">Полиграфия<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v17M5 13l7 7 7-7"/></svg></a>
       </footer>
     </section>
     <section class="scene" inert aria-hidden="true" id="packaging" aria-labelledby="title subject">
@@ -203,7 +239,7 @@
         <div class="intro">
           <div class="eyebrow" id="title">Кейсы</div>
           <div class="copy">
-            <h2 id="subject">Продуктовый <br>дизайн</h2>
+            <h2 id="subject">Полиграфия</h2>
             <p>Создаю развёртку и&nbsp;показываю, как рисунок ложится на&nbsp;каждую грань коробки.</p>
           </div>
           <button class="start" disabled>
@@ -225,55 +261,26 @@
         </div>
       </div>
       <footer>
-        <span class="folio">02 / 04</span>
+        <span class="folio">02 / 03</span>
         <span id="step" aria-live="polite">Развёртка</span>
         <button class="reset round" disabled aria-label="Повторить сборку" title="Повторить сборку"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 6M4 3v7h7"/></svg></button>
-        <a class="jump" href="#booklet" aria-label="К разделу «Полиграфия»">Полиграфия<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v17M5 13l7 7 7-7"/></svg></a>
-      </footer>
-    </section>
-    <section class="scene" inert aria-hidden="true" id="booklet" aria-labelledby="booklet-title">
-      <div class="layout">
-        <div class="intro">
-          <div class="eyebrow">Кейсы</div>
-          <div class="copy">
-            <h2 id="booklet-title">Полиграфия</h2>
-            <div class="service">
-              <p class="lettering" aria-live="polite" aria-atomic="true">Дизайн флаеров</p>
-            </div>
-          </div>
-          <button class="start" disabled>
-            <span class="round"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5H9V19H6ZM15 5H18V19H15Z"/></svg></span>
-            <span>Пауза</span>
-          </button>
-        </div>
-        <div class="studio">
-          <canvas role="img" aria-label="Флаер складывается втрое до обложки с золотой рыбкой, раскрывается обратной стороной и снова становится чертежом."></canvas>
-        </div>
-      </div>
-      <footer>
-        <span class="folio">03 / 04</span>
-        <div class="print-steps" role="group" aria-label="Выбрать работу или повторить эпизод">
-          <button aria-current="step">Флаер</button>
-          <button>Постер</button>
-        </div>
         <a class="jump" href="#media">Медиа<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v17M5 13l7 7 7-7"/></svg></a>
       </footer>
     </section>
-    <section class="scene" inert aria-hidden="true" id="media" aria-labelledby="media-title">
+    <section class="scene engineering" inert aria-hidden="true" id="media" aria-labelledby="media-title">
       <div class="layout">
-        <div class="intro">
-          <h2 id="media-title">Медиа</h2>
+        <h2 class="intro" id="media-title" hidden>Медиа</h2>
+        <div class="studio">
+          <svg class="editor" role="img" aria-label="Три огонька рисуют шкалу времени, видеодорожку и звуковую волну. В это время другие огоньки обводят четыре вертикальных и два горизонтальных экрана. Первая тройка собирается в треугольник."></svg>
+        </div>
+      </div>
+      <footer>
+        <span class="folio">03 / 03</span>
         <button class="start" aria-keyshortcuts="P" disabled>
           <span class="round"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5H9V19H6ZM15 5H18V19H15Z"/></svg></span>
           <span>Пауза</span>
         </button>
-        </div>
-        <div class="studio">
-          <canvas aria-hidden="true"></canvas>
-        </div>
-      </div>
-      <footer>
-        <span class="folio">04 / 04</span>
+        <button class="reset round" disabled aria-label="Повторить отрисовку" title="Повторить отрисовку"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 6M4 3v7h7"/></svg></button>
         <a class="jump" href="#start">К началу<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v17M5 13l7 7 7-7"/></svg></a>
       </footer>
     </section>
